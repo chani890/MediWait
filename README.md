@@ -2,13 +2,9 @@
 
 # MediWait
 
-**모바일 접수부터 진료 완료까지 이어지는 병원 대기 흐름**
+**환자가 모바일로 접수하고, 자기 차례와 호출을 확인하는 병원 대기열 프로토타입**
 
-같은 접수 건을 환자 모바일, 간호사 접수 화면, 의사 진료 화면과 대기 전광판에서 이어서 처리하는 프로토타입입니다.
-
-[사용 흐름](#사용-흐름) · [주요 기능](#주요-기능) · [기술 스택](#기술-스택) · [시스템 구조](#시스템-구조) · [구현 포인트](#구현-포인트) · [로컬 실행](#로컬-실행) · [SMS 알림](#sms-알림)
-
-`Java` &nbsp; `Spring Boot` &nbsp; `PostgreSQL` &nbsp; `WebSocket / STOMP`
+[사용 흐름](#사용-흐름) · [주요 기능](#주요-기능) · [구현 포인트](#구현-포인트) · [기술 스택](#기술-스택) · [로컬 실행](#로컬-실행)
 
 </div>
 
@@ -16,78 +12,55 @@
 
 ## 사용 흐름
 
-환자는 창구에 다시 묻지 않고 모바일에서 자기 순서를 확인합니다. 간호사가 접수를 확인하면 의사 화면의 대기열에 올라가고, 의사가 환자를 부르면 모바일과 전광판에서 호출을 확인할 수 있습니다.
+환자는 접수한 뒤 창구에 다시 묻지 않고 모바일에서 자기 순서를 확인합니다. 간호사의 접수 확인과 의사의 호출이 **같은 접수 건**에 이어지고, 호출은 환자 화면과 대기 전광판에 표시됩니다.
 
 ```mermaid
 flowchart LR
-    Reception["모바일 접수"]
-    Confirm["간호사 확인"]
-    Queue["대기 순서 확인"]
-    Call["의사 호출"]
-    Finish["진료 완료"]
-    Reception --> Confirm --> Queue --> Call --> Finish
-    Call --> Mobile["환자 모바일에 입장 안내"]
-    Call --> Board["전광판에 현재 호출 표시"]
+    Register["환자<br/>모바일 접수"]
+    Confirm["간호사<br/>접수 확인"]
+    Wait["환자<br/>대기 순서 확인"]
+    Call["의사<br/>다음 환자 호출"]
+    Done["의사<br/>진료 완료"]
+
+    Register --> Confirm --> Wait --> Call --> Done
 ```
 
 | 단계 | 화면에서 일어나는 일 |
 | --- | --- |
-| **1. 환자가 접수** | [모바일 접수 화면](src/main/resources/static/patient-registration.html)에서 환자 정보와 문진을 제출합니다. 간호사 화면에 새 접수 요청이 표시됩니다. |
-| **2. 간호사가 확인** | [접수 관리 화면](src/main/resources/static/nurse.html)에서 요청을 확인하면 해당 건이 진료 대기열에 올라갑니다. 환자는 [내 대기 현황](src/main/resources/static/my-waiting.html)에서 자기 순서를 확인합니다. |
-| **3. 의사가 다음 환자 호출** | [진료 화면](src/main/resources/static/doctor.html)에서 다음 환자를 호출합니다. 환자 모바일에는 진료실 입장 안내가 뜨고, [대기 전광판](src/main/resources/static/waiting-display.html)에는 현재 호출이 표시됩니다. |
-| **4. 진료 완료** | 의사가 진료를 완료 처리하면 해당 접수 건이 종료되고, 다음 환자를 호출할 수 있습니다. |
-
-이 흐름은 같은 접수 건의 상태를 따라갑니다. **상태 순서** · `PENDING` → `CONFIRMED` → `CALLED` → `COMPLETED`. [접수 상태 처리 코드](src/main/java/org/example/service/ReceptionService.java)
+| **01 · 모바일 접수** | 환자가 접수와 문진을 제출하면 간호사 화면에 새 요청이 표시됩니다. [모바일 접수](src/main/resources/static/patient-registration.html) |
+| **02 · 접수 확인 및 대기** | 간호사가 접수를 확인하면 진료 대기열에 올라갑니다. 환자는 모바일에서 자기 순서를 확인합니다. [접수 관리](src/main/resources/static/nurse.html) · [내 대기 현황](src/main/resources/static/my-waiting.html) |
+| **03 · 호출** | 의사가 다음 환자를 부르면 모바일에 진료실 입장 안내가 뜨고, 전광판에 현재 호출이 표시됩니다. [진료 화면](src/main/resources/static/doctor.html) · [대기 전광판](src/main/resources/static/waiting-display.html) |
+| **04 · 진료 완료** | 의사가 접수를 완료 처리하고 다음 환자를 호출할 수 있습니다. |
 
 ## 주요 기능
 
-| 사용자 | 주요 화면 | 기능 |
-| --- | --- | --- |
-| **환자** | [모바일 접수](src/main/resources/static/patient-registration.html) · [내 대기 현황](src/main/resources/static/my-waiting.html) | 접수와 문진을 제출하고 대기 순서를 확인합니다. |
-| **간호사** | [접수 관리](src/main/resources/static/nurse.html) | 접수 요청을 확인하고, 환자를 직접 등록하거나 활력징후를 기록합니다. |
-| **의사** | [진료 화면](src/main/resources/static/doctor.html) | 다음 환자를 호출하고, 진료를 완료하거나 처방 기록을 남깁니다. |
-| **대기 공간** | [대기 전광판](src/main/resources/static/waiting-display.html) | 대기 현황과 공지를 표시합니다. |
-| **운영** | [홈](src/main/resources/static/home.html) · [접수 관리](src/main/resources/static/nurse.html) | 공지를 관리하고 접수 통계를 확인합니다. |
-
-## 기술 스택
-
-| 구분 | 사용 기술 | 적용한 곳 |
-| --- | --- | --- |
-| 프런트엔드 | HTML5, CSS3, Vanilla JavaScript | 환자 접수, 의료진 화면, 대기 전광판 |
-| 백엔드 | Java(컴파일 타깃 8), Spring Boot 2.7.18, Spring MVC | 접수·호출·처방·통계 REST API |
-| 데이터베이스 | PostgreSQL, Spring Data JPA, Hibernate | 환자, 접수 상태, 문진 및 처방 기록 저장 |
-| 실시간 통신 | Spring WebSocket, STOMP, SockJS | 대기 순서와 호출 상태 갱신 |
-| 문자 알림 | CoolSMS REST API | 실제 발송을 켰을 때 차례 알림 전송 |
-| 빌드와 테스트 | Maven Wrapper, JUnit 5 | 프로젝트 빌드와 SMS 모드 회귀 테스트 |
-
-## 시스템 구조
-
-```mermaid
-flowchart LR
-    Patient["환자 · 모바일 웹"]
-    Staff["간호사 · 의사 화면"]
-    Board["대기 전광판"]
-    API["Spring Boot<br/>REST API · STOMP"]
-    DB[("PostgreSQL<br/>접수 · 문진 · 처방")]
-    SMS["문자 발송 서비스<br/>실제 발송 모드에서 사용"]
-
-    Patient <-->|접수 · 대기 조회| API
-    Staff <-->|접수 확인 · 호출| API
-    Board <-->|현황 · 공지 조회| API
-    API <-->|Spring Data JPA| DB
-    API -->|선택적 대기 알림| SMS
-```
+| 기능 | 제공 범위 |
+| --- | --- |
+| **접수와 문진** | 환자 직접 접수, 간호사 대리 등록, 문진 및 활력징후 기록 |
+| **대기와 호출** | 개인 대기 순서, 진료실 입장 안내, 대기 전광판, 선택적 문자 알림 |
+| **진료와 운영** | 처방 기록, 공지 관리, 접수 통계 |
 
 ## 구현 포인트
 
-- **접수 상태와 대기 순서** · 접수 확인, 다음 환자 호출, 진료 완료를 접수 건의 상태로 관리합니다. 대기 순서는 확인된 접수의 확인 시각을 기준으로 계산합니다. [접수 모델](src/main/java/org/example/model/Reception.java) · [대기열 서비스](src/main/java/org/example/service/WaitingQueueService.java)
-- **화면 간 상태 갱신** · 서버가 접수·호출·대기열 변경을 STOMP 토픽으로 발행합니다. 환자 대기 화면과 전광판에는 주기적 조회도 구현돼 있습니다. [이벤트 발행](src/main/java/org/example/service/RealtimeNotificationService.java) · [WebSocket 설정](src/main/java/org/example/config/WebSocketConfig.java)
-- **대기 알림 조건** · 문자 알림을 신청한 접수 건이 설정된 대기 순서에 도달하면 발송을 시도합니다. 발송 성공을 기록해 같은 접수 건에 알림이 반복되는 것을 줄입니다. [대기열 서비스](src/main/java/org/example/service/WaitingQueueService.java)
+- **접수 상태를 한곳에서 관리** · 접수는 `PENDING → CONFIRMED → CALLED → COMPLETED` 순서로 진행됩니다. 진료 대기 순서는 간호사가 확인한 시각을 기준으로 계산합니다. [접수 서비스](src/main/java/org/example/service/ReceptionService.java)
+- **같은 접수 건의 중복 호출 방지** · 환자 호출 시 대기열을 조회하는 트랜잭션에서 잠금을 잡고, 아직 `CONFIRMED`인 접수만 `CALLED`로 갱신합니다. [대기열 조회와 상태 갱신](src/main/java/org/example/repository/ReceptionRepository.java)
+- **호출과 대기열 변경을 여러 화면에 전달** · 서버가 STOMP 토픽으로 접수 상태와 호출 이벤트를 발행합니다. 환자 모바일과 전광판은 API를 주기적으로 조회하기도 합니다. [상태 변경 이벤트](src/main/java/org/example/service/RealtimeNotificationService.java)
+
+## 기술 스택
+
+| 구분 | 기술 | 적용한 곳 |
+| --- | --- | --- |
+| 화면 | HTML, CSS, Vanilla JavaScript | 환자·의료진 화면, 대기 전광판 |
+| API | Java, Spring Boot 2.7.18, Spring MVC | 접수·호출·처방·통계 REST API |
+| 데이터 | PostgreSQL, Spring Data JPA, Hibernate | 접수 상태와 진료 관련 기록 |
+| 실시간 통신 | WebSocket, STOMP, SockJS | 환자 호출과 대기 상태 갱신 |
+| 문자 알림 | CoolSMS REST API | 실제 발송을 켠 경우 대기 알림 |
+| 빌드·테스트 | Maven Wrapper, JUnit 5 | 프로젝트 빌드와 SMS 모드 테스트 |
 
 ## 로컬 실행
 
 <details>
-<summary><strong>별도 PostgreSQL과 문자 시뮬레이션으로 실행하기</strong></summary>
+<summary><strong>개발용 PostgreSQL에서 실행하기</strong></summary>
 
 JDK와 로컬 PostgreSQL이 필요합니다. 빈 개발 DB를 만들고 아래 접속 정보를 해당 DB에 맞게 바꿉니다. 시연에는 가상 환자 정보만 사용합니다.
 
@@ -108,6 +81,4 @@ export SERVER_ADDRESS=127.0.0.1
 
 </details>
 
-## SMS 알림
-
-**포트폴리오 시연에는 SMS API 계정이나 실제 키가 필요하지 않습니다.** 기본 시뮬레이션 모드는 로그에만 발송을 기록합니다. 접수, 대기 순서 조회, 환자 호출은 이 모드에서도 시연할 수 있습니다. 실제 발송을 쓰려면 서버 환경변수 `SMS_API_KEY`, `SMS_API_SECRET`, `SMS_API_FROM`에 제공사의 키·시크릿·등록된 발신번호를 설정하고, 간호사 화면에서 실제 발송 모드를 켭니다. [SMS 서비스](src/main/java/org/example/service/SmsService.java)
+**문자 시연은 별도 API 키 없이 가능합니다.** 기본 시뮬레이션 모드는 발송 기록을 로그에 남깁니다. 실제 발송을 사용할 때는 `SMS_API_KEY`, `SMS_API_SECRET`, `SMS_API_FROM`을 지정하고 간호사 화면에서 실제 발송 모드를 켭니다. [SMS 서비스](src/main/java/org/example/service/SmsService.java)
