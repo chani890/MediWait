@@ -6,7 +6,7 @@
 
 환자는 모바일에서 접수하고 내 순서를 확인합니다. 간호사와 의사는 각 화면에서 같은 접수 건을 이어서 처리합니다.
 
-[사용 흐름](#사용-흐름) · [시스템 구조](#시스템-구조) · [구현 포인트](#구현-포인트) · [로컬 실행](#로컬-실행) · [sms 알림](#sms-알림)
+[주요 기능](#주요-기능) · [기술 스택](#기술-스택) · [시스템 구조](#시스템-구조) · [구현 포인트](#구현-포인트) · [로컬 실행](#로컬-실행) · [SMS 알림](#sms-알림)
 
 `Java` &nbsp; `Spring Boot` &nbsp; `PostgreSQL` &nbsp; `WebSocket / STOMP`
 
@@ -18,14 +18,26 @@
 
 환자가 접수 창구에 대기 순서를 반복해서 물어보거나 의료진이 접수와 호출 상태를 별도로 확인해야 하는 문제에서 시작했습니다. MediWait는 접수 상태를 한곳에서 관리하고, 환자용 모바일 화면·대기 전광판·의료진 화면에서 각자 필요한 정보를 확인할 수 있게 합니다.
 
-## 사용 흐름
+## 주요 기능
 
-| 사용자 | 주요 화면 | 할 수 있는 일 |
+| 사용자 | 주요 화면 | 기능 |
 | --- | --- | --- |
 | **환자** | [모바일 접수](src/main/resources/static/patient-registration.html) · [내 대기 현황](src/main/resources/static/my-waiting.html) | 접수와 문진을 제출하고 대기 순서를 확인합니다. |
 | **간호사** | [접수 관리](src/main/resources/static/nurse.html) | 접수 요청을 확인하고, 환자를 직접 등록하거나 활력징후를 기록합니다. |
 | **의사** | [진료 화면](src/main/resources/static/doctor.html) | 다음 환자를 호출하고, 진료를 완료하거나 처방 기록을 남깁니다. |
 | **대기 공간** | [대기 전광판](src/main/resources/static/waiting-display.html) | 대기 현황과 공지를 표시합니다. |
+| **운영** | [홈](src/main/resources/static/home.html) · [접수 관리](src/main/resources/static/nurse.html) | 공지를 관리하고 접수 통계를 확인합니다. |
+
+## 기술 스택
+
+| 구분 | 사용 기술 | 적용한 곳 |
+| --- | --- | --- |
+| 프런트엔드 | HTML5, CSS3, Vanilla JavaScript | 환자 접수, 의료진 화면, 대기 전광판 |
+| 백엔드 | Java(컴파일 타깃 8), Spring Boot 2.7.18, Spring MVC | 접수·호출·처방·통계 REST API |
+| 데이터베이스 | PostgreSQL, Spring Data JPA, Hibernate | 환자, 접수 상태, 문진 및 처방 기록 저장 |
+| 실시간 통신 | Spring WebSocket, STOMP, SockJS | 대기 순서와 호출 상태 갱신 |
+| 문자 알림 | CoolSMS REST API | 실제 발송을 켰을 때 차례 알림 전송 |
+| 빌드와 테스트 | Maven Wrapper, JUnit 5 | 프로젝트 빌드와 SMS 모드 회귀 테스트 |
 
 ## 시스템 구조
 
@@ -44,12 +56,6 @@ flowchart LR
     API <-->|Spring Data JPA| DB
     API -->|선택적 대기 알림| SMS
 ```
-
-| 계층 | 기술 |
-| --- | --- |
-| 화면 | HTML, CSS, JavaScript |
-| API와 데이터 | Java, Spring Boot 2.7, Spring Data JPA, PostgreSQL |
-| 상태 갱신과 알림 | WebSocket/STOMP, 주기적 조회, 선택적 SMS |
 
 ## 구현 포인트
 
