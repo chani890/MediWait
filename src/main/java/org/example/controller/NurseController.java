@@ -325,7 +325,9 @@ public class NurseController {
      */
     @PostMapping("/sms-mode")
     public ResponseEntity<String> setSmsMode(@RequestParam boolean simulationMode) {
-        smsService.setSimulationMode(simulationMode);
+        if (!smsService.setSimulationMode(simulationMode)) {
+            return ResponseEntity.badRequest().body("실제 발송을 사용하려면 서버에 SMS API 키, 시크릿, 발신번호를 설정하세요.");
+        }
         
         String mode = simulationMode ? "시뮬레이션 모드" : "실제 발송 모드";
         String message = String.format("SMS 발송 모드가 %s로 변경되었습니다.", mode);

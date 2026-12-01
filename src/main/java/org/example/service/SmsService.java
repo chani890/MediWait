@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 
 import javax.crypto.Mac;
@@ -34,7 +35,7 @@ public class SmsService {
     private final RestTemplate restTemplate;
     
     // SMS 모드 설정 (시뮬레이션 모드 기본값: true)
-    private boolean simulationMode = true;
+    private volatile boolean simulationMode = true;
     
     // SMS 알림 발송 시점 (기본값: 2번째 순서)
     private int smsNotifyTiming = 2;
@@ -108,9 +109,15 @@ public class SmsService {
      * SMS 모드 설정
      * @param simulationMode 시뮬레이션 모드 여부
      */
-    public void setSimulationMode(boolean simulationMode) {
+    public boolean setSimulationMode(boolean simulationMode) {
+        if (!simulationMode && (!StringUtils.hasText(apiKey) || !StringUtils.hasText(apiSecret)
+                || !StringUtils.hasText(fromNumber))) {
+            return false;
+        }
+
         this.simulationMode = simulationMode;
         log.info("SMS 모드 변경: {}", simulationMode ? "시뮬레이션 모드" : "실제 발송 모드");
+        return true;
     }
     
     /**

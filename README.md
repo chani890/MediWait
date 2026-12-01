@@ -74,10 +74,6 @@ export SPRING_DATASOURCE_PASSWORD='YOUR_LOCAL_DB_PASSWORD'
 export SPRING_SQL_INIT_MODE=never
 export SERVER_ADDRESS=127.0.0.1
 
-export SMS_API_KEY='local-simulation'
-export SMS_API_SECRET='local-simulation'
-export SMS_API_FROM='01000000000'
-
 ./mvnw spring-boot:run
 ```
 
@@ -87,4 +83,4 @@ export SMS_API_FROM='01000000000'
 
 ## SMS 알림
 
-**포트폴리오 시연에는 SMS API 계정이나 실제 키가 필요하지 않습니다.** 기본 시뮬레이션 모드는 로그에만 발송을 기록합니다. 접수, 대기 순서 조회, 환자 호출은 이 모드에서도 시연할 수 있습니다. 실제 문자를 보내려면 SMS 제공사의 API 키·시크릿과 등록된 발신번호를 설정하고 실제 발송 모드를 켜야 합니다. [SMS 서비스](src/main/java/org/example/service/SmsService.java)
+**포트폴리오 시연에는 SMS API 계정이나 실제 키가 필요하지 않습니다.** 기본 시뮬레이션 모드는 로그에만 발송을 기록합니다. 접수, 대기 순서 조회, 환자 호출은 이 모드에서도 시연할 수 있습니다. 실제 발송을 쓰려면 서버 환경변수 `SMS_API_KEY`, `SMS_API_SECRET`, `SMS_API_FROM`에 제공사의 키·시크릿·등록된 발신번호를 설정하고, 간호사 화면에서 실제 발송 모드를 켭니다. [SMS 서비스](src/main/java/org/example/service/SmsService.java)

@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres
-    username: postgres.vxamlnzkuwygfeuleuln
-    password: epdlxjqpdltm
+    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mediwait}"
+    username: "${SPRING_DATASOURCE_USERNAME:mediwait}"
+    password: "${SPRING_DATASOURCE_PASSWORD:}"
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: HospitalQrSystemPool
@@ -63,15 +63,15 @@ logging:
 
 # Supabase 설정
 supabase:
-  url: https://vxamlnzkuwygfeuleuln.supabase.co
-  key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ4YW1sbnprdXd5Z2ZldWxldWxuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MjA5MzQ5MjcsImV4cCI6MjAzNjUxMDkyN30.cZjTTy1kxZJVVjJ5qAyXUgXUJjqfPZzIcCJjlVpKhJo
+  url: "${SUPABASE_URL:}"
+  anon-key: "${SUPABASE_ANON_KEY:}"
 
 # SMS 설정  
 sms:
   api:
-    key: NCSQ5SXANRZTGFEP
-    secret: BFDJOB6M4HEG9TPUR3RLGJNC5U9SHJIK
-    from: 01094135930
+    key: "${SMS_API_KEY:}"
+    secret: "${SMS_API_SECRET:}"
+    from: "${SMS_API_FROM:}"
     domain: https://api.coolsms.co.kr
     
 # WebSocket 설정
